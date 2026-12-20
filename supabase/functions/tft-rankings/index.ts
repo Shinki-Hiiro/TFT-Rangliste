@@ -113,7 +113,16 @@ export default {
         return { ...rank, history: history || [] };
       } catch (error) {
         console.error(`TFT data lookup failed for ${riotId}`, error);
-        return { name: riotId, color, tier: "UNAVAILABLE", division: "", lp: 0, history: [] };
+        const detail = error instanceof Error ? error.message : String(error);
+        return {
+          name: riotId,
+          color,
+          tier: "UNAVAILABLE",
+          division: "",
+          lp: 0,
+          history: [],
+          error: detail,
+        };
       }
     }));
 

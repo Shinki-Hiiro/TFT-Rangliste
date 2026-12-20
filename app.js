@@ -79,7 +79,9 @@ async function syncRanks() {
     ranks = data.players || [];
     const now = new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
     $("#updated").textContent = now; $("#footUpdated").textContent = now;
-    render(); toast("Rangdaten aktualisiert");
+    render();
+    const unavailable = ranks.find((player) => player.tier === "UNAVAILABLE");
+    toast(unavailable ? `${unavailable.name}: ${unavailable.error || "Riot-Abfrage fehlgeschlagen"}` : "Rangdaten aktualisiert");
   } catch (error) {
     let detail = error?.message || "Unbekannter Fehler";
     if (error?.context instanceof Response) {
