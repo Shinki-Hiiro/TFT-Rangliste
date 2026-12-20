@@ -7,11 +7,12 @@ interface PlayerInput {
 }
 
 interface RequestPayload {
-  action?: "login" | "rankings" | "roster_load" | "roster_save";
+  action?: "login" | "rankings" | "match_history" | "roster_load" | "roster_save";
   password?: string;
   sessionToken?: string;
   players?: PlayerInput[];
   platform?: string;
+  playerName?: string;
 }
 
 const accountRegions: Record<string, string> = {
@@ -137,6 +138,30 @@ export default {
       return Response.json({ error: `Unsupported TFT platform: ${platform}` }, { status: 400 });
     }
 
+    if (payload.action === "match_history") {
+      const riotId = String(payload.playerName || "").trim();
+      const splitAt = riotId.lastIndexOf("#");
+      if (splitAt < 1 || splitAt === riotId.length - 1) return Response.json({ error: "Ungültige Riot ID" }, { status: 400 });
+      const gameName = riotId.slice(0, splitAt);
+      const tagLine = riotId.slice(splitAt + 1);
+      const accountResponse = await fetch(`https://${accountRegion}.api.riotgames.com/riot/account/v1/accounts/by-riot-id/${encodeURIComponent(gameName)}/${encodeURIComponent(tagLine)}`, { headers: { "X-Riot-Token": riotKey } });
+      if (!accountResponse.ok) return Response.json({ error: `Riot account lookup returned ${accountResponse.status}` }, { status: accountResponse.status });
+      const account = await accountResponse.json();
+      const matchRegion = accountRegions[platform] === "sea" ? "sea" : accountRegion;
+      const idsResponse = await fetch(`https://${matchRegion}.api.riotgames.com/tft/match/v1/matches/by-puuid/${encodeURIComponent(account.puuid)}/ids?count=10`, { headers: { "X-Riot-Token": riotKey } });
+      if (!idsResponse.ok) return Response.json({ error: `Match list lookup returned ${idsResponse.status}` }, { status: idsResponse.status });
+      const ids = await idsResponse.json();
+      const matches = await Promise.all((ids as string[]).map(async (id) => {
+        const response = await fetch(`https://${matchRegion}.api.riotgames.com/tft/match/v1/matches/${encodeURIComponent(id)}`, { headers: { "X-Riot-Token": riotKey } });
+        if (!response.ok) return null;
+        const match = await response.json();
+        const participant = match.info?.participants?.find((item: { puuid: string }) => item.puuid === account.puuid);
+        if (!participant) return null;
+        return { id, game_datetime: match.info.game_datetime, game_length: match.info.game_length, queue_id: match.info.queue_id, placement: participant.placement, level: participant.level, traits: participant.traits || [], units: participant.units || [], augments: participant.augments || [] };
+      }));
+      return Response.json({ playerName: riotId, matches: matches.filter(Boolean) });
+    }
+
     const players = (payload.players || [])
       .filter((player) => typeof player?.name === "string" && player.name.includes("#"))
       .slice(0, 100);
@@ -178,6 +203,8 @@ export default {
           tier: ranked.tier || "UNRANKED",
           division: ranked.rank || "",
           lp: ranked.leaguePoints || 0,
+          wins: ranked.wins || 0,
+          losses: ranked.losses || 0,
         };
 
         const { data: savedPlayer, error: playerError } = await database

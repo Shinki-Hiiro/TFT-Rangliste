@@ -102,9 +102,33 @@ function render() {
   $("#players").innerHTML = rows.length ? rows.map((p, index) => {
     const riotId = splitRiotId(p.name);
     const tierProgress = p.tier === "CHALLENGER" || p.tier === "GRANDMASTER" || p.tier === "MASTER" ? Math.min((p.lp || 0) / 1000 * 100, 100) : Math.min((p.lp || 0), 100);
-    return `<tr style="--player:${safe(p.color)}"><td class="place">${String(index + 1).padStart(2, "0")}</td><td><span class="player"><i class="avatar">${safe(p.name.slice(0, 1).toUpperCase())}</i><span>${safe(riotId?.gameName || p.name)}<small>#${safe(riotId?.tagLine || "")}</small></span></span></td><td class="rank-cell">${p.tier ? safe(rankLabel(p)) : "—"}</td><td class="lp-cell">${p.tier ? `${p.lp || 0} <small>LP</small>` : "—"}</td><td><div class="progress"><i style="width:${tierProgress}%"></i></div></td></tr>`;
-  }).join("") : `<tr><td class="empty" colspan="5">${sessionToken ? "Trage Riot IDs über „Namen verwalten“ ein." : "Schalte die Rangliste mit dem Liga-Passwort frei."}</td></tr>`;
+    return `<tr style="--player:${safe(p.color)}"><td class="place">${String(index + 1).padStart(2, "0")}</td><td><button class="player player-link" data-player="${safe(p.name)}" title="Letzte Partien anzeigen"><i class="avatar">${safe(p.name.slice(0, 1).toUpperCase())}</i><span>${safe(riotId?.gameName || p.name)}<small>#${safe(riotId?.tagLine || "")} · Partien ansehen</small></span></button></td><td class="rank-cell">${p.tier ? safe(rankLabel(p)) : "—"}</td><td class="lp-cell">${p.tier ? `${p.lp || 0} <small>LP</small>` : "—"}</td><td class="record-cell">${p.tier ? `<b>${p.wins || 0}</b> S <span>·</span> <b>${p.losses || 0}</b> N` : "—"}</td><td><div class="progress"><i style="width:${tierProgress}%"></i></div></td></tr>`;
+  }).join("") : `<tr><td class="empty" colspan="6">${sessionToken ? "Trage Riot IDs über „Namen verwalten“ ein." : "Schalte die Rangliste mit dem Liga-Passwort frei."}</td></tr>`;
+  $("#players").querySelectorAll("[data-player]").forEach((button) => button.addEventListener("click", () => openMatchHistory(button.dataset.player)));
   drawChart();
+}
+async function openMatchHistory(playerName) {
+  if (!db || !sessionToken) return;
+  $("#matchesTitle").textContent = playerName;
+  $("#matchesBody").innerHTML = '<p class="help-text">Partien werden geladen …</p>';
+  $("#matchesDialog").showModal();
+  try {
+    const { data, error } = await db.functions.invoke("tft-rankings", { body: { action: "match_history", sessionToken, playerName, platform: config.riotPlatform || "EUW1" } });
+    if (error) throw error;
+    const matches = data?.matches || [];
+    $("#matchesBody").innerHTML = matches.length ? matches.map((match) => {
+      const date = new Date(match.game_datetime).toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" });
+      const minutes = Math.floor((match.game_length || 0) / 60);
+      const seconds = Math.floor((match.game_length || 0) % 60).toString().padStart(2, "0");
+      const top = Number(match.placement) <= 4;
+      const units = (match.units || []).slice().sort((a, b) => (b.tier || 0) - (a.tier || 0)).map((unit) => title(String(unit.character_id || "").split("_").at(-1))).join(", ");
+      const augments = (match.augments || []).map((augment) => title(String(augment).replace(/^TFT\d+_/, "").replaceAll("_", " "))).join(" · ");
+      return `<article class="match-card"><div class="match-result ${top ? "top-four" : ""}"><strong>#${safe(match.placement)}</strong><small>${top ? "TOP 4" : "PLATZ"}</small></div><div class="match-details"><div class="match-meta"><b>${safe(date)}</b><span>${minutes}:${seconds} · Level ${safe(match.level)}</span></div><p><b>Einheiten:</b> ${safe(units || "Keine Daten")}</p>${augments ? `<p><b>Augments:</b> ${safe(augments)}</p>` : ""}</div></article>`;
+    }).join("") : '<p class="help-text">Keine aktuellen Partien gefunden.</p>';
+  } catch (error) {
+    console.error("Matchhistorie konnte nicht geladen werden:", error);
+    $("#matchesBody").innerHTML = `<p class="help-text">Partien konnten nicht geladen werden: ${safe(error?.message || "Riot-API-Fehler")}. Prüfe, ob die aktuelle Edge Function deployed ist.</p>`;
+  }
 }
 function drawChart() {
   const rangeDays = Number($("#chartRange").value || 7);
@@ -235,6 +259,7 @@ $("#saveRoster").addEventListener("click", async () => {
   }
 });
 $("#refresh").addEventListener("click", syncRanks);
+$("#closeMatches").addEventListener("click", () => $("#matchesDialog").close());
 $("#chartRange").addEventListener("change", drawChart);
 $("#authButton").addEventListener("click", () => {
   if (sessionToken) { clearSessionCookie(); render(); toast("Abgemeldet"); }

@@ -21,7 +21,7 @@
       <article class="stat"><span>LETZTES UPDATE</span><strong class="update-time" id="updated">—</strong><small>manuell aktualisiert</small></article>
     </section>
     <section class="panel" id="ranking"><div class="panel-header"><div><div class="eyebrow subdued">AKTUELLER STAND</div><h2>Wettkampf</h2></div><span class="status-pill"><i></i> LIVE DATEN</span></div>
-      <div class="table-scroll"><table><thead><tr><th>#</th><th>SPIELER</th><th>RANG</th><th>LP</th><th>FORTSCHRITT</th></tr></thead><tbody id="players"><tr><td class="empty" colspan="5">Trage Riot IDs ein, um die Rangliste zu laden.</td></tr></tbody></table></div>
+      <div class="table-scroll"><table><thead><tr><th>#</th><th>SPIELER</th><th>RANG</th><th>LP</th><th>SIEGE / NIEDERLAGEN</th><th>FORTSCHRITT</th></tr></thead><tbody id="players"><tr><td class="empty" colspan="6">Trage Riot IDs ein, um die Rangliste zu laden.</td></tr></tbody></table></div>
       <div class="panel-footer"><span>RIOT TFT RANGLISTE</span><span id="footUpdated">—</span></div>
     </section>
     <section class="panel history-panel" id="history"><div class="panel-header"><div><div class="eyebrow subdued">LP ENTWICKLUNG</div><h2>Verlauf aller Spieler</h2></div><select id="chartRange" class="chart-range" aria-label="Zeitraum für den LP Verlauf"><option value="7">1 Woche</option><option value="30">1 Monat</option><option value="90">3 Monate</option></select></div>
@@ -30,6 +30,8 @@
     </section>
     <footer><span>TFT LIGA <b>·</b> COMMUNITY RANKING</span><span>NICHT MIT RIOT GAMES VERBUNDEN</span></footer>
   </main>
+
+  <dialog id="matchesDialog"><section class="matches-content"><div class="dialog-header"><div><div class="eyebrow subdued">LETZTE PARTIEN</div><h2 id="matchesTitle">Spieler</h2></div><button class="close-button" id="closeMatches" aria-label="Schließen">×</button></div><div id="matchesBody" class="matches-body"><p class="help-text">Partien werden geladen …</p></div></section></dialog>
 
   <dialog id="rosterDialog"><form method="dialog" id="rosterForm"><div class="dialog-header"><div><div class="eyebrow subdued">LIGA EINSTELLUNGEN</div><h2>Namen verwalten</h2></div><button class="close-button" value="cancel" aria-label="Schließen">×</button></div><p class="help-text">Eine Riot ID pro Zeile, jeweils im Format <code>Name#TAG</code>. Danach kannst du jeder Person eine Farbe geben.</p><label class="field-label" for="namesInput">RIOT IDS</label><textarea id="namesInput" rows="6" placeholder="Beispiel#EUW&#10;NochEinName#1234"></textarea><div id="colorList" class="color-list"></div><div class="dialog-actions"><button class="quiet-button" value="cancel">Abbrechen</button><button class="primary-button" id="saveRoster" type="button">Speichern</button></div></form></dialog>
   <dialog id="loginDialog"><form id="loginForm"><div class="dialog-header"><div><div class="eyebrow subdued">PRIVATE LIGA</div><h2>Rangliste freischalten</h2></div><button class="close-button" type="button" id="closeLogin" aria-label="Schließen">×</button></div><p class="help-text">Gib das gemeinsame Liga-Passwort ein. Du bleibst auf diesem Gerät 14 Tage angemeldet.</p><label class="field-label" for="leaguePassword">LIGA-PASSWORT</label><input id="leaguePassword" type="password" autocomplete="current-password" required><p class="form-error" id="loginError"></p><button class="primary-button full-button" type="submit">Freischalten</button></form></dialog>
