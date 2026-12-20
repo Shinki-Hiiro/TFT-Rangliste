@@ -146,27 +146,17 @@ export default {
           .single();
         if (playerError) throw playerError;
 
-        const { data: previous, error: previousError } = await database
-          .from("rank_history")
-          .select("tier, division, lp")
-          .eq("player_id", savedPlayer.id)
-          .order("recorded_at", { ascending: false })
-          .limit(1)
-          .maybeSingle();
-        if (previousError) throw previousError;
-
-        const changed = !previous || previous.tier !== rank.tier ||
-          previous.division !== rank.division || previous.lp !== rank.lp;
-        if (changed) {
-          const { error: insertError } = await database.from("rank_history").insert({
-            player_id: savedPlayer.id,
-            tier: rank.tier,
-            division: rank.division,
-            lp: rank.lp,
-            recorded_at: snapshotAt,
-          });
-          if (insertError) throw insertError;
-        }
+        const { data: changed, error: snapshotError } = await database.rpc(
+          "record_rank_snapshot_if_changed",
+          {
+            p_player_id: savedPlayer.id,
+            p_tier: rank.tier,
+            p_division: rank.division,
+            p_lp: rank.lp,
+            p_recorded_at: snapshotAt,
+          },
+        );
+        if (snapshotError) throw snapshotError;
 
         const { data: history, error: historyError } = await database
           .from("rank_history")

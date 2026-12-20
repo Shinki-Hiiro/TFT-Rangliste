@@ -33,6 +33,45 @@ grant select, insert, update on table public.players to service_role;
 grant select, insert on table public.rank_history to service_role;
 grant usage, select on all sequences in schema public to service_role;
 
+create or replace function public.record_rank_snapshot_if_changed(
+  p_player_id bigint,
+  p_tier text,
+  p_division text,
+  p_lp integer,
+  p_recorded_at timestamptz
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  latest public.rank_history%rowtype;
+begin
+  perform 1 from public.players where id = p_player_id for update;
+  if not found then
+    raise exception 'Player % does not exist', p_player_id;
+  end if;
+
+  select * into latest
+  from public.rank_history
+  where player_id = p_player_id
+  order by recorded_at desc, id desc
+  limit 1;
+
+  if found and latest.tier = p_tier and latest.division = p_division and latest.lp = p_lp then
+    return false;
+  end if;
+
+  insert into public.rank_history (player_id, tier, division, lp, recorded_at)
+  values (p_player_id, p_tier, p_division, p_lp, p_recorded_at);
+  return true;
+end;
+$$;
+
+revoke all on function public.record_rank_snapshot_if_changed(bigint, text, text, integer, timestamptz) from public, anon, authenticated;
+grant execute on function public.record_rank_snapshot_if_changed(bigint, text, text, integer, timestamptz) to service_role;
+
 with ordered_snapshots as (
   select
     id,
