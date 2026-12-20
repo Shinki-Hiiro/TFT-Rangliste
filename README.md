@@ -21,4 +21,4 @@ Eine dunkle, für GitHub Pages gebaute Rangliste für deine TFT-Runde. Riot IDs 
 
 Die statische GitHub Page enthält keinen Riot API Key und benötigt keine Anmeldung. Sie ruft die Edge Function mit dem öffentlichen Publishable Key auf. Die Function liest den Riot API Key aus `RIOT_API_KEY`, fragt die Riot Account API und TFT League API ab und speichert Rang-Snapshots über `ctx.supabaseAdmin`. Der Supabase Secret Key wird dafür nicht in den Website-Code kopiert.
 
-Die Roster-Liste und ihre Farben werden im Browser gespeichert. Beim Update werden sie an die Function gesendet. Pro erfolgreichem Update wird ein neuer Verlaufspunkt gespeichert; der Graph zeigt die letzten 14 Tage.
+Die Roster-Liste und ihre Farben werden im Browser gespeichert. Beim Update werden sie an die Function gesendet. Pro erfolgreichem Update wird für jeden Spieler ein Rang-Snapshot mit LP, Tier und Division gespeichert. Alle Spieler erhalten denselben Zeitstempel für diesen Aktualisierungslauf; der Graph zeigt die letzten 14 Tage.

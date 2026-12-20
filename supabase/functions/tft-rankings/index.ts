@@ -52,6 +52,9 @@ export default {
     // The browser calls this function with the publishable key. Use the
     // server-only admin client for inserting rank snapshots into RLS tables.
     const database = ctx.supabaseAdmin;
+    // Give every player's row from this refresh the same timestamp so the
+    // graph treats them as one league-wide update.
+    const snapshotAt = new Date().toISOString();
     const result = await Promise.all(players.map(async (player) => {
       const riotId = player.name.trim();
       const splitAt = riotId.lastIndexOf("#");
@@ -98,6 +101,7 @@ export default {
           tier: rank.tier,
           division: rank.division,
           lp: rank.lp,
+          recorded_at: snapshotAt,
         });
         if (insertError) throw insertError;
 
