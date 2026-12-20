@@ -90,7 +90,23 @@ export default {
         .select("riot_id, color")
         .order("created_at", { ascending: true });
       if (error) return Response.json({ error: error.message }, { status: 500 });
-      return Response.json({ roster: (data || []).map((player) => ({ name: player.riot_id, color: player.color })) });
+      let roster = data || [];
+      if (!roster.length) {
+        const { data: previousPlayers, error: previousPlayersError } = await database
+          .from("players")
+          .select("riot_id, color, created_at")
+          .order("created_at", { ascending: true });
+        if (previousPlayersError) return Response.json({ error: previousPlayersError.message }, { status: 500 });
+        roster = previousPlayers || [];
+        if (roster.length) {
+          const { error: migrateError } = await database.from("league_roster").upsert(
+            roster.map((player) => ({ riot_id: player.riot_id, color: player.color })),
+            { onConflict: "riot_id" },
+          );
+          if (migrateError) return Response.json({ error: migrateError.message }, { status: 500 });
+        }
+      }
+      return Response.json({ roster: roster.map((player) => ({ name: player.riot_id, color: player.color })) });
     }
     if (payload.action === "roster_save") {
       const roster = (payload.players || [])
