@@ -11,20 +11,9 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <aside class="sidebar">
-    <a class="brand" href="#overview"><span class="brand-icon">T</span><span>TFT LIGA<small>PRIVATE RANKING</small></span></a>
-    <p class="nav-title">NAVIGATION</p>
-    <nav id="navigation" aria-label="Hauptnavigation">
-      <a class="nav-link active" href="#overview"><span>▦</span> Übersicht</a>
-      <a class="nav-link" href="#ranking"><span>♧</span> Rangliste</a>
-      <a class="nav-link" href="#history"><span>⌁</span> Verlauf</a>
-    </nav>
-    <div class="sidebar-bottom"><i></i><span id="regionLabel">EUW · TFT</span></div>
-  </aside>
-
   <main>
-    <header class="topbar"><div class="mobile-brand">TFT LIGA <span>· PRIVATE RANKING</span></div><div class="crumb">LIGA <b>/</b> ÜBERSICHT</div><div class="top-actions"><span id="sessionLabel" class="session-label">Nicht angemeldet</span><button class="quiet-button" id="authButton">Anmelden</button><button class="refresh-button" id="refresh"><span>↻</span> Aktualisieren</button></div></header>
-    <section class="intro" id="overview"><div><div class="eyebrow"><i></i> PRIVATE TFT LIGA</div><h1>Rangliste<span>.</span></h1><p>Rang und LP deiner Runde auf einen Blick.</p></div><button class="primary-button" id="manage">＋ Namen verwalten</button></section>
+    <header class="topbar"><div class="top-actions"><span id="sessionLabel" class="session-label">Nicht angemeldet</span><button class="quiet-button" id="authButton">Anmelden</button><button class="refresh-button" id="refresh"><span>↻</span> Aktualisieren</button></div></header>
+    <section class="intro" id="overview"><div><h1>TFT-Rangliste</h1></div><button class="primary-button" id="manage">＋ Namen verwalten</button></section>
     <section class="stats">
       <article class="stat"><span>SPIELER</span><strong id="statPlayers">0</strong><small>in deiner Rangliste</small></article>
       <article class="stat"><span>BESTER RANG</span><strong class="best-rank" id="statRank">—</strong><small id="topPlayer">Noch keine Daten</small></article>
@@ -35,9 +24,9 @@
       <div class="table-scroll"><table><thead><tr><th>#</th><th>SPIELER</th><th>RANG</th><th>LP</th><th>FORTSCHRITT</th></tr></thead><tbody id="players"><tr><td class="empty" colspan="5">Melde dich an und trage Riot IDs ein.</td></tr></tbody></table></div>
       <div class="panel-footer"><span>RIOT TFT RANGLISTE</span><span id="footUpdated">—</span></div>
     </section>
-    <section class="panel history-panel" id="history"><div class="panel-header"><div><div class="eyebrow subdued">LP ENTWICKLUNG</div><h2>Verlauf</h2></div><select id="chartPlayer" aria-label="Spieler für Verlauf wählen"></select></div>
-      <div class="chart-wrap"><div class="chart-y" id="chartY"><span>—</span><span>—</span><span>—</span><span>—</span></div><div class="chart"><div class="gridlines"><i></i><i></i><i></i><i></i></div><svg id="chartSvg" viewBox="0 0 900 240" preserveAspectRatio="none" role="img" aria-label="LP Verlauf"><defs><linearGradient id="chartFill" x1="0" x2="0" y1="0" y2="1"><stop id="fillTop" offset="0" stop-opacity=".24"/><stop id="fillBottom" offset="1" stop-opacity="0"/></linearGradient></defs><path id="area" fill="url(#chartFill)"/><path id="line" fill="none" stroke-width="3" vector-effect="non-scaling-stroke"/><circle id="lastPoint" r="5" stroke="#101216" stroke-width="3"/></svg><div class="xlabels"><span>ÄLTESTER WERT</span><span>LETZTES UPDATE</span></div></div></div>
-      <p class="chart-note" id="chartNote">Der Verlauf füllt sich mit jedem erfolgreichen Update.</p>
+    <section class="panel history-panel" id="history"><div class="panel-header"><div><div class="eyebrow subdued">LP ENTWICKLUNG</div><h2>Verlauf aller Spieler</h2></div></div>
+      <div class="chart-wrap"><div class="chart-y" id="chartY"><span>—</span><span>—</span><span>—</span><span>—</span></div><div class="chart"><div class="gridlines"><i></i><i></i><i></i><i></i></div><svg id="chartSvg" viewBox="0 0 900 240" preserveAspectRatio="none" role="img" aria-label="LP Verlauf aller Spieler"><g id="chartSeries"></g></svg><div class="xlabels"><span>ÄLTESTER WERT</span><span>LETZTES UPDATE</span></div></div></div>
+      <div class="chart-legend" id="chartLegend"></div><p class="chart-note" id="chartNote">Der Verlauf füllt sich mit jedem erfolgreichen Update.</p>
     </section>
     <footer><span>TFT LIGA <b>·</b> COMMUNITY RANKING</span><span>NICHT MIT RIOT GAMES VERBUNDEN</span></footer>
   </main>

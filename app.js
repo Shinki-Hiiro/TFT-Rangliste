@@ -29,33 +29,38 @@ function render() {
     const tierProgress = p.tier === "CHALLENGER" || p.tier === "GRANDMASTER" || p.tier === "MASTER" ? Math.min((p.lp || 0) / 1000 * 100, 100) : Math.min((p.lp || 0), 100);
     return `<tr style="--player:${safe(p.color)}"><td class="place">${String(index + 1).padStart(2, "0")}</td><td><span class="player"><i class="avatar">${safe(p.name.slice(0, 1).toUpperCase())}</i><span>${safe(riotId?.gameName || p.name)}<small>#${safe(riotId?.tagLine || "")}</small></span></span></td><td class="rank-cell">${p.tier ? safe(rankLabel(p)) : "—"}</td><td class="lp-cell">${p.tier ? `${p.lp || 0} <small>LP</small>` : "—"}</td><td><div class="progress"><i style="width:${tierProgress}%"></i></div></td></tr>`;
   }).join("") : '<tr><td class="empty" colspan="5">Trage Riot IDs über „Namen verwalten“ ein.</td></tr>';
-  const select = $("#chartPlayer"); const previous = select.value;
-  select.innerHTML = roster.map((p, i) => `<option value="${i}">${safe(p.name)}</option>`).join("");
-  if (Number(previous) < roster.length) select.value = previous || "0";
-  drawChart(Number(select.value || 0));
+  drawChart();
 }
-function drawChart(index) {
-  const player = roster[index];
-  const snapshot = player && ranks.find((rank) => rank.name === player.name);
-  const values = (snapshot?.history || []).map((item) => Number(item.lp));
-  const color = player?.color || palette[0];
-  const line = $("#line"); const area = $("#area");
-  line.setAttribute("stroke", color); $("#lastPoint").setAttribute("fill", color);
-  $("#fillTop").setAttribute("stop-color", color); $("#fillBottom").setAttribute("stop-color", color);
-  if (!values.length) {
-    line.setAttribute("d", ""); area.setAttribute("d", "");
-    $("#lastPoint").setAttribute("cx", "0"); $("#lastPoint").setAttribute("cy", "0");
+function drawChart() {
+  const series = roster.map((player) => ({
+    ...player,
+    history: (ranks.find((rank) => rank.name === player.name)?.history || []).map((point) => ({ ...point, lp: Number(point.lp) })).sort((a, b) => new Date(a.recorded_at) - new Date(b.recorded_at)),
+  }));
+  const allValues = series.flatMap((player) => player.history.map((point) => point.lp));
+  const group = $("#chartSeries"); group.replaceChildren();
+  $("#chartLegend").innerHTML = series.map((player) => `<span class="legend-item"><i style="--player:${safe(player.color)}"></i>${safe(player.name)}</span>`).join("");
+  if (!allValues.length) {
     $("#chartY").innerHTML = "<span>—</span><span>—</span><span>—</span><span>—</span>";
-    $("#chartNote").textContent = "Der Verlauf füllt sich mit jedem erfolgreichen Update.";
+    $("#chartNote").textContent = "Der Verlauf füllt sich mit jedem erfolgreichen Update für alle Spieler.";
     return;
   }
-  const min = Math.max(0, Math.floor(Math.min(...values) / 50) * 50 - 50);
-  const max = Math.max(min + 100, Math.ceil(Math.max(...values) / 50) * 50 + 50);
-  const coords = values.map((value, i) => `${i * 900 / Math.max(1, values.length - 1)},${220 - ((value - min) / (max - min)) * 210}`);
-  const path = `M${coords.join(" L")}`; line.setAttribute("d", path); area.setAttribute("d", `${path} L900,240 L0,240 Z`);
-  const [x, y] = coords.at(-1).split(","); $("#lastPoint").setAttribute("cx", x); $("#lastPoint").setAttribute("cy", y);
-  $("#chartY").innerHTML = [max, (max + min) / 2, min].map((n) => `<span>${Math.round(n)} LP</span>`).join("");
-  $("#chartNote").textContent = `${values.length} gespeicherte Rangstände · letzter Stand ${values.at(-1)} LP`;
+  const min = Math.max(0, Math.floor(Math.min(...allValues) / 50) * 50 - 50);
+  const max = Math.max(min + 100, Math.ceil(Math.max(...allValues) / 50) * 50 + 50);
+  const ns = "http://www.w3.org/2000/svg";
+  for (const player of series) {
+    if (!player.history.length) continue;
+    const coords = player.history.map((point, i) => [i * 900 / Math.max(1, player.history.length - 1), 220 - ((point.lp - min) / (max - min)) * 210]);
+    const path = document.createElementNS(ns, "path");
+    path.setAttribute("d", `M${coords.map(([x, y]) => `${x},${y}`).join(" L")}`);
+    path.setAttribute("fill", "none"); path.setAttribute("stroke", player.color); path.setAttribute("stroke-width", "3");
+    path.setAttribute("stroke-linecap", "round"); path.setAttribute("stroke-linejoin", "round"); path.setAttribute("vector-effect", "non-scaling-stroke");
+    group.append(path);
+    const [x, y] = coords.at(-1); const dot = document.createElementNS(ns, "circle");
+    dot.setAttribute("cx", x); dot.setAttribute("cy", y); dot.setAttribute("r", "5"); dot.setAttribute("fill", player.color); dot.setAttribute("stroke", "#101216"); dot.setAttribute("stroke-width", "3");
+    group.append(dot);
+  }
+  $("#chartY").innerHTML = [max, Math.round((max + min) / 2), min].map((n) => `<span>${n} LP</span>`).join("");
+  $("#chartNote").textContent = `${series.filter((player) => player.history.length).length} von ${series.length} Spielern mit gespeicherten Rangständen.`;
 }
 function renderColors() {
   const names = $("#namesInput").value.split(/\r?\n/).map((name) => name.trim()).filter(Boolean);
@@ -100,7 +105,6 @@ $("#saveRoster").addEventListener("click", () => {
   if (session) syncRanks(); else toast("Namen gespeichert. Melde dich zum Abruf an.");
 });
 $("#refresh").addEventListener("click", syncRanks);
-$("#chartPlayer").addEventListener("change", (event) => drawChart(Number(event.target.value)));
 $("#authButton").addEventListener("click", async () => {
   if (session) { await db.auth.signOut(); session = null; ranks = []; render(); updateSession(); }
   else { $("#loginError").textContent = ""; $("#loginDialog").showModal(); }
@@ -112,7 +116,4 @@ $("#loginForm").addEventListener("submit", async (event) => {
   if (error) { $("#loginError").textContent = "Anmeldung fehlgeschlagen. Prüfe E-Mail und Passwort."; return; }
   session = data.session; $("#loginDialog").close(); updateSession();
 });
-$("#navigation").addEventListener("click", (event) => { const link = event.target.closest("a"); if (!link) return; $(".nav-link.active")?.classList.remove("active"); link.classList.add("active"); });
-
-$("#regionLabel").textContent = `${config.riotPlatform || "EUW1"} · TFT`;
 render(); updateSession();
