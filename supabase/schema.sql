@@ -28,3 +28,23 @@ create policy "League members can read players" on public.players
 drop policy if exists "League members can read rank history" on public.rank_history;
 create policy "League members can read rank history" on public.rank_history
   for select to authenticated using (true);
+
+grant select, insert, update on table public.players to service_role;
+grant select, insert on table public.rank_history to service_role;
+grant usage, select on all sequences in schema public to service_role;
+
+with ordered_snapshots as (
+  select
+    id,
+    lag(tier) over player_order as previous_tier,
+    lag(division) over player_order as previous_division,
+    lag(lp) over player_order as previous_lp
+  from public.rank_history
+  window player_order as (partition by player_id order by recorded_at, id)
+)
+delete from public.rank_history as snapshot
+using ordered_snapshots as ordered
+where snapshot.id = ordered.id
+  and snapshot.tier = ordered.previous_tier
+  and snapshot.division = ordered.previous_division
+  and snapshot.lp = ordered.previous_lp;

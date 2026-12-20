@@ -146,14 +146,27 @@ export default {
           .single();
         if (playerError) throw playerError;
 
-        const { error: insertError } = await database.from("rank_history").insert({
-          player_id: savedPlayer.id,
-          tier: rank.tier,
-          division: rank.division,
-          lp: rank.lp,
-          recorded_at: snapshotAt,
-        });
-        if (insertError) throw insertError;
+        const { data: previous, error: previousError } = await database
+          .from("rank_history")
+          .select("tier, division, lp")
+          .eq("player_id", savedPlayer.id)
+          .order("recorded_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        if (previousError) throw previousError;
+
+        const changed = !previous || previous.tier !== rank.tier ||
+          previous.division !== rank.division || previous.lp !== rank.lp;
+        if (changed) {
+          const { error: insertError } = await database.from("rank_history").insert({
+            player_id: savedPlayer.id,
+            tier: rank.tier,
+            division: rank.division,
+            lp: rank.lp,
+            recorded_at: snapshotAt,
+          });
+          if (insertError) throw insertError;
+        }
 
         const { data: history, error: historyError } = await database
           .from("rank_history")
@@ -164,7 +177,9 @@ export default {
           .limit(1000);
         if (historyError) throw historyError;
 
-        return { ...rank, history: history || [] };
+        const chartHistory = history || [];
+        if (!changed) chartHistory.push({ lp: rank.lp, recorded_at: snapshotAt });
+        return { ...rank, history: chartHistory };
       } catch (error) {
         console.error(`TFT data lookup failed for ${riotId}`, error);
         const detail = error instanceof Error ? error.message : String(error);
