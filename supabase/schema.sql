@@ -6,6 +6,12 @@ create table if not exists public.players (
   created_at timestamptz not null default now()
 );
 
+create table if not exists public.league_roster (
+  riot_id text primary key,
+  color text not null default '#b9f36b',
+  created_at timestamptz not null default now()
+);
+
 create table if not exists public.rank_history (
   id bigint generated always as identity primary key,
   player_id bigint not null references public.players(id) on delete cascade,
@@ -20,6 +26,7 @@ create index if not exists rank_history_player_date_idx
 
 alter table public.players enable row level security;
 alter table public.rank_history enable row level security;
+alter table public.league_roster enable row level security;
 
 drop policy if exists "League members can read players" on public.players;
 create policy "League members can read players" on public.players
@@ -29,8 +36,13 @@ drop policy if exists "League members can read rank history" on public.rank_hist
 create policy "League members can read rank history" on public.rank_history
   for select to authenticated using (true);
 
+drop policy if exists "League members can read league roster" on public.league_roster;
+create policy "League members can read league roster" on public.league_roster
+  for select to authenticated using (true);
+
 grant select, insert, update on table public.players to service_role;
 grant select, insert on table public.rank_history to service_role;
+grant select, insert, update, delete on table public.league_roster to service_role;
 grant usage, select on all sequences in schema public to service_role;
 
 create or replace function public.record_rank_snapshot_if_changed(

@@ -7,7 +7,7 @@ interface PlayerInput {
 }
 
 interface RequestPayload {
-  action?: "login" | "rankings";
+  action?: "login" | "rankings" | "roster_load" | "roster_save";
   password?: string;
   sessionToken?: string;
   players?: PlayerInput[];
@@ -83,6 +83,32 @@ export default {
       return Response.json({ error: "Sitzung abgelaufen. Bitte erneut freischalten." }, { status: 401 });
     }
 
+    const database = ctx.supabaseAdmin;
+    if (payload.action === "roster_load") {
+      const { data, error } = await database
+        .from("league_roster")
+        .select("riot_id, color")
+        .order("created_at", { ascending: true });
+      if (error) return Response.json({ error: error.message }, { status: 500 });
+      return Response.json({ roster: (data || []).map((player) => ({ name: player.riot_id, color: player.color })) });
+    }
+    if (payload.action === "roster_save") {
+      const roster = (payload.players || [])
+        .filter((player) => typeof player?.name === "string" && player.name.lastIndexOf("#") > 0)
+        .slice(0, 100)
+        .map((player) => ({
+          riot_id: player.name.trim(),
+          color: /^#[0-9a-f]{6}$/i.test(player.color || "") ? player.color! : "#b9f36b",
+        }));
+      const { error: clearError } = await database.from("league_roster").delete().neq("riot_id", "");
+      if (clearError) return Response.json({ error: clearError.message }, { status: 500 });
+      if (roster.length) {
+        const { error: saveError } = await database.from("league_roster").insert(roster);
+        if (saveError) return Response.json({ error: saveError.message }, { status: 500 });
+      }
+      return Response.json({ roster: roster.map((player) => ({ name: player.riot_id, color: player.color })) });
+    }
+
     const riotKey = Deno.env.get("RIOT_API_KEY");
     if (!riotKey) {
       console.error("RIOT_API_KEY is missing from Edge Function secrets");
@@ -101,7 +127,6 @@ export default {
 
     // The browser calls this function with the publishable key. Use the
     // server-only admin client for inserting rank snapshots into RLS tables.
-    const database = ctx.supabaseAdmin;
     // Give every player's row from this refresh the same timestamp so the
     // graph treats them as one league-wide update.
     const snapshotAt = new Date().toISOString();

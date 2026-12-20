@@ -30,6 +30,33 @@ function updateSessionLabel() {
   $("#sessionLabel").textContent = sessionToken ? "Freigeschaltet" : "Gesperrt";
   $("#authButton").textContent = sessionToken ? "Abmelden" : "Freischalten";
 }
+async function loadSharedRoster() {
+  const { data, error } = await db.functions.invoke("tft-rankings", {
+    body: { action: "roster_load", sessionToken },
+  });
+  if (error) throw error;
+  let sharedRoster = data.roster || [];
+  const hasLoadedSharedRoster = localStorage.getItem("tft-roster-synced") === "true";
+  if (!sharedRoster.length && roster.length && !hasLoadedSharedRoster) {
+    const saved = await db.functions.invoke("tft-rankings", {
+      body: { action: "roster_save", sessionToken, players: roster },
+    });
+    if (saved.error) throw saved.error;
+    sharedRoster = saved.data.roster || [];
+  }
+  roster = sharedRoster;
+  localStorage.setItem("tft-roster", JSON.stringify(roster));
+  localStorage.setItem("tft-roster-synced", "true");
+}
+async function saveSharedRoster(players) {
+  const { data, error } = await db.functions.invoke("tft-rankings", {
+    body: { action: "roster_save", sessionToken, players },
+  });
+  if (error) throw error;
+  roster = data.roster || [];
+  localStorage.setItem("tft-roster", JSON.stringify(roster));
+  localStorage.setItem("tft-roster-synced", "true");
+}
 
 function loadRoster() {
   try { const saved = JSON.parse(localStorage.getItem("tft-roster") || "[]"); return Array.isArray(saved) ? saved : []; }
@@ -188,14 +215,21 @@ $("#manage").addEventListener("click", () => {
   $("#namesInput").value = roster.map((p) => p.name).join("\n"); renderColors(); $("#rosterDialog").showModal();
 });
 $("#namesInput").addEventListener("input", renderColors);
-$("#saveRoster").addEventListener("click", () => {
+$("#saveRoster").addEventListener("click", async () => {
   const colors = new Map([...document.querySelectorAll("[data-color-name]")].map((input) => [input.dataset.colorName.toLowerCase(), input.value]));
   const names = $("#namesInput").value.split(/\r?\n/).map((name) => name.trim()).filter(Boolean);
   const invalid = names.find((name) => !splitRiotId(name));
   if (invalid) return toast(`Riot ID prüfen: ${invalid} (Format Name#TAG)`);
-  roster = names.map((name, i) => ({ name, color: colors.get(name.toLowerCase()) || roster.find((p) => p.name.toLowerCase() === name.toLowerCase())?.color || palette[i % palette.length] }));
-  localStorage.setItem("tft-roster", JSON.stringify(roster)); ranks = []; $("#rosterDialog").close(); render();
-  if (db) syncRanks(); else toast("Namen gespeichert. Supabase ist noch nicht konfiguriert.");
+  const updatedRoster = names.map((name, i) => ({ name, color: colors.get(name.toLowerCase()) || roster.find((p) => p.name.toLowerCase() === name.toLowerCase())?.color || palette[i % palette.length] }));
+  if (!db) return toast("Bitte zuerst Supabase in config.js eintragen.");
+  try {
+    await saveSharedRoster(updatedRoster);
+    ranks = []; $("#rosterDialog").close(); render();
+    await syncRanks();
+  } catch (error) {
+    console.error("Roster konnte nicht in Supabase gespeichert werden:", error);
+    toast("Roster-Speicherung in Supabase fehlgeschlagen. Schema prüfen.");
+  }
 });
 $("#refresh").addEventListener("click", syncRanks);
 $("#chartRange").addEventListener("change", drawChart);
@@ -219,8 +253,9 @@ $("#loginForm").addEventListener("submit", async (event) => {
     writeSessionCookie(data.sessionToken);
     $("#leaguePassword").value = "";
     $("#loginDialog").close();
+    await loadSharedRoster();
     render();
-    await syncRanks();
+    if (roster.length) await syncRanks();
   } catch (error) {
     console.error("Liga-Anmeldung fehlgeschlagen:", error);
     $("#loginError").textContent = error?.message || "Passwort oder Supabase-Verbindung prüfen.";
@@ -228,5 +263,9 @@ $("#loginForm").addEventListener("submit", async (event) => {
 });
 updateSessionLabel();
 render();
-if (sessionToken && db && roster.length) syncRanks();
-else if (!sessionToken) $("#loginDialog").showModal();
+if (sessionToken && db) {
+  loadSharedRoster().then(() => { render(); if (roster.length) syncRanks(); }).catch((error) => {
+    console.error("Gemeinsames Roster konnte nicht geladen werden:", error);
+    toast("Roster aus Supabase konnte nicht geladen werden. Schema prüfen.");
+  });
+} else if (!sessionToken) $("#loginDialog").showModal();
