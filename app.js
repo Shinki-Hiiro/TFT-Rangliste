@@ -49,6 +49,18 @@ function rankPointLabel(point) {
   const division = tierOrder.indexOf(point.tier) <= tierOrder.indexOf("DIAMOND") ? ` ${point.division || ""}` : "";
   return `${title(point.tier)}${division} · ${point.lp} LP`.trim();
 }
+function rankScaleLabel(score) {
+  const clamped = Math.max(0, Math.round(score));
+  const tierIndex = Math.min(tierOrder.length - 1, Math.floor(clamped / 400));
+  const tierBase = tierIndex * 400;
+  const withinTier = clamped - tierBase;
+  if (tierIndex <= tierOrder.indexOf("DIAMOND")) {
+    const divisions = ["IV", "III", "II", "I"];
+    const divisionIndex = Math.min(3, Math.floor(withinTier / 100));
+    return `${title(tierOrder[tierIndex])} ${divisions[divisionIndex]} · ${withinTier % 100} LP`;
+  }
+  return `${title(tierOrder[tierIndex])} · ${withinTier} LP`;
+}
 function render() {
   const visibleRoster = sessionToken ? roster : [];
   const rows = visibleRoster.map((player, index) => ({ ...player, ...(ranks.find((rank) => rank.name === player.name) || {}), index })).sort((a, b) => (b.lp || 0) - (a.lp || 0));
@@ -88,8 +100,10 @@ function drawChart() {
     $("#chartNote").textContent = "Der Verlauf füllt sich mit jedem erfolgreichen Update für alle Spieler.";
     return;
   }
-  const min = Math.max(0, Math.floor(Math.min(...allValues) / 50) * 50 - 50);
-  const max = Math.max(min + 100, Math.ceil(Math.max(...allValues) / 50) * 50 + 50);
+  // Add one division step below and above the observed range so the line has
+  // room to move in both directions. Each division step represents 100 LP.
+  const min = Math.max(0, Math.floor(Math.min(...allValues) / 100) * 100 - 100);
+  const max = Math.ceil(Math.max(...allValues) / 100) * 100 + 100;
   const ns = "http://www.w3.org/2000/svg";
   for (const player of series) {
     if (!player.history.length) continue;
@@ -121,9 +135,9 @@ function drawChart() {
     dot.setAttribute("class", "current-point"); dot.setAttribute("cx", x); dot.setAttribute("cy", y); dot.setAttribute("r", "5"); dot.setAttribute("fill", player.color); dot.setAttribute("stroke", "#101216"); dot.setAttribute("stroke-width", "3");
     group.append(dot);
   }
-  const ticks = [max, (max + min) / 2, min].map((score) => allPoints.reduce((closest, point) => Math.abs(point.score - score) < Math.abs(closest.score - score) ? point : closest, allPoints[0]));
-  $("#chartY").innerHTML = ticks.map((point) => `<span>${safe(rankPointLabel(point))}</span>`).join("");
-  $("#chartNote").textContent = `Höhe zeigt Rangstufe plus LP · ${series.filter((player) => player.history.length).length} von ${series.length} Spieler mit Verlauf.`;
+  const ticks = Array.from({ length: 5 }, (_, i) => max - (max - min) * i / 4);
+  $("#chartY").innerHTML = ticks.map((score) => `<span>${safe(rankScaleLabel(score))}</span>`).join("");
+  $("#chartNote").textContent = `Bereich: eine Rangstufe unter dem niedrigsten bis eine über dem höchsten Stand · ${series.filter((player) => player.history.length).length} von ${series.length} Spieler mit Verlauf.`;
 }
 function renderColors() {
   const names = $("#namesInput").value.split(/\r?\n/).map((name) => name.trim()).filter(Boolean);
