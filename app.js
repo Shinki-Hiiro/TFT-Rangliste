@@ -63,7 +63,7 @@ function rankScaleLabel(score) {
 }
 function render() {
   const visibleRoster = sessionToken ? roster : [];
-  const rows = visibleRoster.map((player, index) => ({ ...player, ...(ranks.find((rank) => rank.name === player.name) || {}), index })).sort((a, b) => (b.lp || 0) - (a.lp || 0));
+  const rows = visibleRoster.map((player, index) => ({ ...player, ...(ranks.find((rank) => rank.name === player.name) || {}), index })).sort((a, b) => rankScore(b) - rankScore(a));
   $("#statPlayers").textContent = String(visibleRoster.length).padStart(2, "0");
   const top = rows[0];
   $("#statRank").textContent = top?.tier ? rankLabel(top) : "—";
