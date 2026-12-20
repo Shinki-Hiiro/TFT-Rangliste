@@ -35,6 +35,7 @@ async function loadSharedRoster() {
     body: { action: "roster_load", sessionToken },
   });
   if (error) throw error;
+  if (!Array.isArray(data?.roster)) throw new Error("Die Edge Function ist veraltet und unterstützt das gemeinsame Roster noch nicht.");
   let sharedRoster = data.roster || [];
   const hasLoadedSharedRoster = localStorage.getItem("tft-roster-synced") === "true";
   if (!sharedRoster.length && roster.length && !hasLoadedSharedRoster) {
@@ -42,6 +43,7 @@ async function loadSharedRoster() {
       body: { action: "roster_save", sessionToken, players: roster },
     });
     if (saved.error) throw saved.error;
+    if (!Array.isArray(saved.data?.roster)) throw new Error("Die Edge Function ist veraltet und unterstützt das gemeinsame Roster noch nicht.");
     sharedRoster = saved.data.roster || [];
   }
   roster = sharedRoster;
@@ -53,6 +55,7 @@ async function saveSharedRoster(players) {
     body: { action: "roster_save", sessionToken, players },
   });
   if (error) throw error;
+  if (!Array.isArray(data?.roster)) throw new Error("Die Edge Function ist veraltet und unterstützt das gemeinsame Roster noch nicht.");
   roster = data.roster || [];
   localStorage.setItem("tft-roster", JSON.stringify(roster));
   localStorage.setItem("tft-roster-synced", "true");
