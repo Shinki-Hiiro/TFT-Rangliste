@@ -2,7 +2,7 @@
 // als Secret in Supabase und darf niemals hier abgelegt werden.
 window.TFT_CONFIG = {
   supabaseUrl: "https://DEIN-PROJEKT.supabase.co",
-  supabasePublishableKey: "DEIN_SUPABASE_PUBLISHABLE_KEY",
+  supabasePublishableKey: "sb_publishable_c4e6YvsHAZJ2NG1lk6-Fzw_RvTW7agd",
   functionUrl: "https://DEIN-PROJEKT.supabase.co/functions/v1/tft-rankings",
   riotPlatform: "EUW1"
 };
