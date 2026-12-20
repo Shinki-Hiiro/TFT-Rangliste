@@ -5,21 +5,20 @@ Eine dunkle, für GitHub Pages gebaute Rangliste für deine TFT-Runde. Riot IDs 
 ## Einrichten
 
 1. Erstelle ein Supabase-Projekt und führe `supabase/schema.sql` im SQL Editor aus.
-2. Erstelle unter **Authentication → Users** die Konten, die Zugriff auf die private Rangliste erhalten sollen.
-3. Installiere die Supabase CLI und verknüpfe dieses Projekt. Setze den Riot API Key als Supabase Secret und deploye die Funktion:
+2. Installiere die Supabase CLI und verknüpfe dieses Projekt. Setze den **Riot API Key** als Function Secret und deploye die Funktion:
 
    ```sh
    supabase secrets set RIOT_API_KEY=DEIN_RIOT_API_KEY
-   supabase functions deploy tft-rankings
+   supabase functions deploy tft-rankings --no-verify-jwt
    ```
 
    Die Function verwendet standardmäßig EUW1. Ändere in `config.js` `riotPlatform` auf den Riot-Plattformcode deiner Region, zum Beispiel `NA1` oder `KR`.
-4. Trage Projekt-URL, anon key und Function URL aus dem Supabase Dashboard in `config.js` ein. Der anon key ist öffentlich und wird durch Supabase Auth und RLS begrenzt. **Den Riot Key und den service role key niemals in `config.js` eintragen.**
-5. Push das Projekt nach GitHub. Öffne im Repository **Settings → Pages**, wähle **Deploy from a branch**, `main` und `/ (root)`. Die GitHub Page ist danach erreichbar; zum Anzeigen der Rangdaten muss sich ein angelegtes Liga-Mitglied anmelden.
-6. In der Seite unter **Namen verwalten** je eine Riot ID im Format `Name#TAG` eintragen, Farben auswählen und **Aktualisieren** anklicken.
+3. Trage Projekt-URL und den **Publishable Key** aus dem Supabase Dashboard in `config.js` ein. Dieser Schlüssel darf im Browser verwendet werden. **Den Riot API Key und den Supabase Secret Key niemals in `config.js` eintragen.**
+4. Push das Projekt nach GitHub. Öffne im Repository **Settings → Pages**, wähle **Deploy from a branch**, `main` und `/ (root)`.
+5. In der Seite unter **Namen verwalten** je eine Riot ID im Format `Name#TAG` eintragen, Farben auswählen und **Aktualisieren** anklicken.
 
 ## Daten und Zugriff
 
-Die statische GitHub Page enthält keinen Riot API Key. Eine Supabase Edge Function fragt die Riot Account API und TFT League API ab und speichert Rang-Snapshots. Supabase Auth verlangt eine Anmeldung; Row Level Security erlaubt angemeldeten Liga-Mitgliedern das Lesen der Ranglisten-Tabellen. Das Supabase service role key bleibt als Supabase Function Secret serverseitig.
+Die statische GitHub Page enthält keinen Riot API Key und benötigt keine Anmeldung. Sie ruft die Edge Function mit dem öffentlichen Publishable Key auf. Die Function liest den Riot API Key aus `RIOT_API_KEY`, fragt die Riot Account API und TFT League API ab und speichert Rang-Snapshots über `ctx.supabaseAdmin`. Der Supabase Secret Key wird dafür nicht in den Website-Code kopiert.
 
-Die Roster-Liste und ihre Farben werden im Browser gespeichert. Beim Update werden sie an die authentifizierte Function gesendet. Pro erfolgreichem Update wird ein neuer Verlaufspunkt gespeichert; der Graph zeigt die letzten 14 Tage.
+Die Roster-Liste und ihre Farben werden im Browser gespeichert. Beim Update werden sie an die Function gesendet. Pro erfolgreichem Update wird ein neuer Verlaufspunkt gespeichert; der Graph zeigt die letzten 14 Tage.

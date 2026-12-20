@@ -1,12 +1,12 @@
 const config = window.TFT_CONFIG || {};
-const supabaseReady = config.supabaseUrl?.startsWith("https://") && !config.supabaseUrl.includes("DEIN-PROJEKT") && config.supabaseAnonKey && !config.supabaseAnonKey.includes("DEIN_") && window.supabase;
-const db = supabaseReady ? window.supabase.createClient(config.supabaseUrl, config.supabaseAnonKey) : null;
+const publishableKey = config.supabasePublishableKey || config.supabaseAnonKey;
+const supabaseReady = config.supabaseUrl?.startsWith("https://") && !config.supabaseUrl.includes("DEIN-PROJEKT") && publishableKey && !publishableKey.includes("DEIN_") && window.supabase;
+const db = supabaseReady ? window.supabase.createClient(config.supabaseUrl, publishableKey) : null;
 const palette = ["#b9f36b", "#77c8ff", "#ff8b79", "#c2a0ff", "#ffc86b", "#61dec2", "#ff78ae", "#e4e9ef"];
 const $ = (selector) => document.querySelector(selector);
 const safe = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 let roster = loadRoster();
 let ranks = [];
-let session = null;
 let toastTimer;
 
 function loadRoster() {
@@ -71,7 +71,6 @@ function renderColors() {
 }
 async function syncRanks() {
   if (!db) return toast("Bitte zuerst Supabase in config.js eintragen.");
-  if (!session) return toast("Bitte melde dich zuerst an.");
   if (!roster.length) return toast("Trage zuerst Riot IDs ein.");
   const button = $("#refresh"); button.disabled = true; button.innerHTML = "<span>↻</span> Lädt …";
   try {
@@ -85,14 +84,6 @@ async function syncRanks() {
     console.error(error); toast("Abruf fehlgeschlagen. Supabase- und Riot-Konfiguration prüfen.");
   } finally { button.disabled = false; button.innerHTML = "<span>↻</span> Aktualisieren"; }
 }
-async function updateSession() {
-  if (!db) { $("#sessionLabel").textContent = "Supabase nicht eingerichtet"; $("#authButton").disabled = true; return; }
-  const { data } = await db.auth.getSession(); session = data.session;
-  $("#sessionLabel").textContent = session?.user?.email || "Nicht angemeldet";
-  $("#authButton").textContent = session ? "Abmelden" : "Anmelden";
-  if (session) await syncRanks();
-}
-
 $("#manage").addEventListener("click", () => { $("#namesInput").value = roster.map((p) => p.name).join("\n"); renderColors(); $("#rosterDialog").showModal(); });
 $("#namesInput").addEventListener("input", renderColors);
 $("#saveRoster").addEventListener("click", () => {
@@ -102,18 +93,8 @@ $("#saveRoster").addEventListener("click", () => {
   if (invalid) return toast(`Riot ID prüfen: ${invalid} (Format Name#TAG)`);
   roster = names.map((name, i) => ({ name, color: colors.get(name.toLowerCase()) || roster.find((p) => p.name.toLowerCase() === name.toLowerCase())?.color || palette[i % palette.length] }));
   localStorage.setItem("tft-roster", JSON.stringify(roster)); ranks = []; $("#rosterDialog").close(); render();
-  if (session) syncRanks(); else toast("Namen gespeichert. Melde dich zum Abruf an.");
+  if (db) syncRanks(); else toast("Namen gespeichert. Supabase ist noch nicht konfiguriert.");
 });
 $("#refresh").addEventListener("click", syncRanks);
-$("#authButton").addEventListener("click", async () => {
-  if (session) { await db.auth.signOut(); session = null; ranks = []; render(); updateSession(); }
-  else { $("#loginError").textContent = ""; $("#loginDialog").showModal(); }
-});
-$("#closeLogin").addEventListener("click", () => $("#loginDialog").close());
-$("#loginForm").addEventListener("submit", async (event) => {
-  event.preventDefault(); $("#loginError").textContent = "";
-  const { data, error } = await db.auth.signInWithPassword({ email: $("#email").value, password: $("#password").value });
-  if (error) { $("#loginError").textContent = "Anmeldung fehlgeschlagen. Prüfe E-Mail und Passwort."; return; }
-  session = data.session; $("#loginDialog").close(); updateSession();
-});
-render(); updateSession();
+render();
+if (db && roster.length) syncRanks();
