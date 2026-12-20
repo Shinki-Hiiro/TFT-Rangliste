@@ -84,11 +84,12 @@ function drawChart() {
     ...player,
     history: (ranks.find((rank) => rank.name === player.name)?.history || [])
       .map((point) => ({ ...point, lp: Number(point.lp), score: rankScore(point), time: new Date(point.recorded_at).getTime() }))
-      .filter((point) => point.time >= chartStart && point.time <= chartEnd)
+      .filter((point) => typeof point.tier === "string" && point.tier && point.time >= chartStart && point.time <= chartEnd)
       .sort((a, b) => a.time - b.time),
   }));
   const allPoints = series.flatMap((player) => player.history);
   const allValues = allPoints.map((point) => point.score);
+  const historyWithoutRank = ranks.some((rank) => (rank.history || []).some((point) => !point.tier));
   const group = $("#chartSeries"); group.replaceChildren();
   $("#chartLegend").innerHTML = series.map((player) => `<span class="legend-item"><i style="--player:${safe(player.color)}"></i>${safe(player.name)}</span>`).join("");
   $("#chartX").innerHTML = Array.from({ length: 5 }, (_, i) => {
@@ -97,7 +98,9 @@ function drawChart() {
   }).join("");
   if (!allValues.length) {
     $("#chartY").innerHTML = "<span>—</span><span>—</span><span>—</span><span>—</span>";
-    $("#chartNote").textContent = "Der Verlauf füllt sich mit jedem erfolgreichen Update für alle Spieler.";
+    $("#chartNote").textContent = historyWithoutRank
+      ? "Rangfelder fehlen in den Verlaufspunkten. Die Supabase Function muss die aktuelle Version liefern."
+      : "Der Verlauf füllt sich mit jedem erfolgreichen Update für alle Spieler.";
     return;
   }
   // Add one division step below and above the observed range so the line has
