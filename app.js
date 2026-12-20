@@ -81,7 +81,17 @@ async function syncRanks() {
     $("#updated").textContent = now; $("#footUpdated").textContent = now;
     render(); toast("Rangdaten aktualisiert");
   } catch (error) {
-    console.error(error); toast("Abruf fehlgeschlagen. Supabase- und Riot-Konfiguration prüfen.");
+    let detail = error?.message || "Unbekannter Fehler";
+    if (error?.context instanceof Response) {
+      try {
+        const responseBody = await error.context.clone().json();
+        detail = responseBody.error || responseBody.message || `HTTP ${error.context.status}`;
+      } catch {
+        detail = `HTTP ${error.context.status}`;
+      }
+    }
+    console.error("TFT-Ranglistenabruf fehlgeschlagen:", error);
+    toast(`Supabase: ${detail}`);
   } finally { button.disabled = false; button.innerHTML = "<span>↻</span> Aktualisieren"; }
 }
 $("#manage").addEventListener("click", () => { $("#namesInput").value = roster.map((p) => p.name).join("\n"); renderColors(); $("#rosterDialog").showModal(); });
