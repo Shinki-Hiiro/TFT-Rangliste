@@ -12,7 +12,7 @@
 </head>
 <body>
   <main>
-    <header class="topbar"><div class="top-actions"><button class="refresh-button" id="refresh"><span>↻</span> Aktualisieren</button></div></header>
+    <header class="topbar"><div class="top-actions"><span id="sessionLabel" class="session-label">Gesperrt</span><button class="quiet-button" id="authButton">Freischalten</button><button class="refresh-button" id="refresh"><span>↻</span> Aktualisieren</button></div></header>
     <section class="intro" id="overview"><div><h1>TFT-Rangliste</h1></div><button class="primary-button" id="manage">＋ Namen verwalten</button></section>
     <section class="stats">
       <article class="stat"><span>SPIELER</span><strong id="statPlayers">0</strong><small>in deiner Rangliste</small></article>
@@ -32,6 +32,7 @@
   </main>
 
   <dialog id="rosterDialog"><form method="dialog" id="rosterForm"><div class="dialog-header"><div><div class="eyebrow subdued">LIGA EINSTELLUNGEN</div><h2>Namen verwalten</h2></div><button class="close-button" value="cancel" aria-label="Schließen">×</button></div><p class="help-text">Eine Riot ID pro Zeile, jeweils im Format <code>Name#TAG</code>. Danach kannst du jeder Person eine Farbe geben.</p><label class="field-label" for="namesInput">RIOT IDS</label><textarea id="namesInput" rows="6" placeholder="Beispiel#EUW&#10;NochEinName#1234"></textarea><div id="colorList" class="color-list"></div><div class="dialog-actions"><button class="quiet-button" value="cancel">Abbrechen</button><button class="primary-button" id="saveRoster" type="button">Speichern</button></div></form></dialog>
+  <dialog id="loginDialog"><form id="loginForm"><div class="dialog-header"><div><div class="eyebrow subdued">PRIVATE LIGA</div><h2>Rangliste freischalten</h2></div><button class="close-button" type="button" id="closeLogin" aria-label="Schließen">×</button></div><p class="help-text">Gib das gemeinsame Liga-Passwort ein. Du bleibst auf diesem Gerät 14 Tage angemeldet.</p><label class="field-label" for="leaguePassword">LIGA-PASSWORT</label><input id="leaguePassword" type="password" autocomplete="current-password" required><p class="form-error" id="loginError"></p><button class="primary-button full-button" type="submit">Freischalten</button></form></dialog>
   <div id="toast" role="status" aria-live="polite"></div>
   <script src="config.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>

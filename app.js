@@ -7,7 +7,28 @@ const $ = (selector) => document.querySelector(selector);
 const safe = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 let roster = loadRoster();
 let ranks = [];
+let sessionToken = readSessionCookie();
 let toastTimer;
+
+function readSessionCookie() {
+  const entry = document.cookie.split("; ").find((item) => item.startsWith("tft_league_session="));
+  return entry ? decodeURIComponent(entry.slice("tft_league_session=".length)) : "";
+}
+function writeSessionCookie(token) {
+  document.cookie = `tft_league_session=${encodeURIComponent(token)}; Max-Age=${14 * 86400}; Path=/; SameSite=Lax; Secure`;
+  sessionToken = token;
+  updateSessionLabel();
+}
+function clearSessionCookie() {
+  document.cookie = "tft_league_session=; Max-Age=0; Path=/; SameSite=Lax; Secure";
+  sessionToken = "";
+  ranks = [];
+  updateSessionLabel();
+}
+function updateSessionLabel() {
+  $("#sessionLabel").textContent = sessionToken ? "Freigeschaltet" : "Gesperrt";
+  $("#authButton").textContent = sessionToken ? "Abmelden" : "Freischalten";
+}
 
 function loadRoster() {
   try { const saved = JSON.parse(localStorage.getItem("tft-roster") || "[]"); return Array.isArray(saved) ? saved : []; }
@@ -18,8 +39,9 @@ function splitRiotId(value) { const i = value.lastIndexOf("#"); return i > 0 ? {
 function rankLabel(player) { return player.tier === "UNRANKED" ? "Unranked" : `${title(player.tier)} ${player.division || ""}`.trim(); }
 function title(text) { return String(text || "").toLowerCase().replace(/\b\w/g, (letter) => letter.toUpperCase()); }
 function render() {
-  const rows = roster.map((player, index) => ({ ...player, ...(ranks.find((rank) => rank.name === player.name) || {}), index })).sort((a, b) => (b.lp || 0) - (a.lp || 0));
-  $("#statPlayers").textContent = String(roster.length).padStart(2, "0");
+  const visibleRoster = sessionToken ? roster : [];
+  const rows = visibleRoster.map((player, index) => ({ ...player, ...(ranks.find((rank) => rank.name === player.name) || {}), index })).sort((a, b) => (b.lp || 0) - (a.lp || 0));
+  $("#statPlayers").textContent = String(visibleRoster.length).padStart(2, "0");
   const top = rows[0];
   $("#statRank").textContent = top?.tier ? rankLabel(top) : "—";
   $("#topPlayer").textContent = top?.name || "Noch keine Daten";
@@ -28,14 +50,14 @@ function render() {
     const riotId = splitRiotId(p.name);
     const tierProgress = p.tier === "CHALLENGER" || p.tier === "GRANDMASTER" || p.tier === "MASTER" ? Math.min((p.lp || 0) / 1000 * 100, 100) : Math.min((p.lp || 0), 100);
     return `<tr style="--player:${safe(p.color)}"><td class="place">${String(index + 1).padStart(2, "0")}</td><td><span class="player"><i class="avatar">${safe(p.name.slice(0, 1).toUpperCase())}</i><span>${safe(riotId?.gameName || p.name)}<small>#${safe(riotId?.tagLine || "")}</small></span></span></td><td class="rank-cell">${p.tier ? safe(rankLabel(p)) : "—"}</td><td class="lp-cell">${p.tier ? `${p.lp || 0} <small>LP</small>` : "—"}</td><td><div class="progress"><i style="width:${tierProgress}%"></i></div></td></tr>`;
-  }).join("") : '<tr><td class="empty" colspan="5">Trage Riot IDs über „Namen verwalten“ ein.</td></tr>';
+  }).join("") : `<tr><td class="empty" colspan="5">${sessionToken ? "Trage Riot IDs über „Namen verwalten“ ein." : "Schalte die Rangliste mit dem Liga-Passwort frei."}</td></tr>`;
   drawChart();
 }
 function drawChart() {
   const rangeDays = Number($("#chartRange").value || 7);
   const chartEnd = Date.now();
   const chartStart = chartEnd - rangeDays * 86400000;
-  const series = roster.map((player) => ({
+  const series = (sessionToken ? roster : []).map((player) => ({
     ...player,
     history: (ranks.find((rank) => rank.name === player.name)?.history || [])
       .map((point) => ({ ...point, lp: Number(point.lp), time: new Date(point.recorded_at).getTime() }))
@@ -81,10 +103,11 @@ function renderColors() {
 }
 async function syncRanks() {
   if (!db) return toast("Bitte zuerst Supabase in config.js eintragen.");
+  if (!sessionToken) { $("#loginDialog").showModal(); return; }
   if (!roster.length) return toast("Trage zuerst Riot IDs ein.");
   const button = $("#refresh"); button.disabled = true; button.innerHTML = "<span>↻</span> Lädt …";
   try {
-    const { data, error } = await db.functions.invoke("tft-rankings", { body: { players: roster, platform: config.riotPlatform || "EUW1" } });
+    const { data, error } = await db.functions.invoke("tft-rankings", { body: { action: "rankings", sessionToken, players: roster, platform: config.riotPlatform || "EUW1" } });
     if (error) throw error;
     ranks = data.players || [];
     const now = new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
@@ -93,6 +116,12 @@ async function syncRanks() {
     const unavailable = ranks.find((player) => player.tier === "UNAVAILABLE");
     toast(unavailable ? `${unavailable.name}: ${unavailable.error || "Riot-Abfrage fehlgeschlagen"}` : "Rangdaten aktualisiert");
   } catch (error) {
+    if (error?.context instanceof Response && error.context.status === 401) {
+      clearSessionCookie();
+      render();
+      $("#loginError").textContent = "Sitzung abgelaufen. Bitte erneut freischalten.";
+      $("#loginDialog").showModal();
+    }
     let detail = error?.message || "Unbekannter Fehler";
     if (error?.context instanceof Response) {
       try {
@@ -106,7 +135,10 @@ async function syncRanks() {
     toast(`Supabase: ${detail}`);
   } finally { button.disabled = false; button.innerHTML = "<span>↻</span> Aktualisieren"; }
 }
-$("#manage").addEventListener("click", () => { $("#namesInput").value = roster.map((p) => p.name).join("\n"); renderColors(); $("#rosterDialog").showModal(); });
+$("#manage").addEventListener("click", () => {
+  if (!sessionToken) { $("#loginDialog").showModal(); return; }
+  $("#namesInput").value = roster.map((p) => p.name).join("\n"); renderColors(); $("#rosterDialog").showModal();
+});
 $("#namesInput").addEventListener("input", renderColors);
 $("#saveRoster").addEventListener("click", () => {
   const colors = new Map([...document.querySelectorAll("[data-color-name]")].map((input) => [input.dataset.colorName.toLowerCase(), input.value]));
@@ -119,5 +151,34 @@ $("#saveRoster").addEventListener("click", () => {
 });
 $("#refresh").addEventListener("click", syncRanks);
 $("#chartRange").addEventListener("change", drawChart);
+$("#authButton").addEventListener("click", () => {
+  if (sessionToken) { clearSessionCookie(); render(); toast("Abgemeldet"); }
+  else $("#loginDialog").showModal();
+});
+$("#closeLogin").addEventListener("click", () => $("#loginDialog").close());
+$("#loginForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (!db) return toast("Bitte zuerst Supabase in config.js eintragen.");
+  const button = event.currentTarget.querySelector("[type=submit]");
+  button.disabled = true;
+  $("#loginError").textContent = "";
+  try {
+    const { data, error } = await db.functions.invoke("tft-rankings", {
+      body: { action: "login", password: $("#leaguePassword").value },
+    });
+    if (error) throw error;
+    if (!data?.sessionToken) throw new Error(data?.error || "Anmeldung fehlgeschlagen");
+    writeSessionCookie(data.sessionToken);
+    $("#leaguePassword").value = "";
+    $("#loginDialog").close();
+    render();
+    await syncRanks();
+  } catch (error) {
+    console.error("Liga-Anmeldung fehlgeschlagen:", error);
+    $("#loginError").textContent = error?.message || "Passwort oder Supabase-Verbindung prüfen.";
+  } finally { button.disabled = false; }
+});
+updateSessionLabel();
 render();
-if (db && roster.length) syncRanks();
+if (sessionToken && db && roster.length) syncRanks();
+else if (!sessionToken) $("#loginDialog").showModal();

@@ -7,6 +7,9 @@ interface PlayerInput {
 }
 
 interface RequestPayload {
+  action?: "login" | "rankings";
+  password?: string;
+  sessionToken?: string;
   players?: PlayerInput[];
   platform?: string;
 }
@@ -20,16 +23,41 @@ const accountRegions: Record<string, string> = {
 
 console.info("TFT rankings function started");
 
+const encoder = new TextEncoder();
+function encodeBase64Url(bytes: Uint8Array): string {
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+function decodeBase64Url(value: string): Uint8Array {
+  const base64 = value.replace(/-/g, "+").replace(/_/g, "/");
+  const binary = atob(base64 + "=".repeat((4 - base64.length % 4) % 4));
+  return Uint8Array.from(binary, (char) => char.charCodeAt(0));
+}
+async function signSession(secret: string): Promise<string> {
+  const payload = encodeBase64Url(encoder.encode(JSON.stringify({ expiresAt: Date.now() + 14 * 86400000 })));
+  const key = await crypto.subtle.importKey("raw", encoder.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const signature = await crypto.subtle.sign("HMAC", key, encoder.encode(payload));
+  return `${payload}.${encodeBase64Url(new Uint8Array(signature))}`;
+}
+async function validSession(token: string, secret: string): Promise<boolean> {
+  try {
+    const [payload, signature] = token.split(".");
+    if (!payload || !signature) return false;
+    const key = await crypto.subtle.importKey("raw", encoder.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["verify"]);
+    const valid = await crypto.subtle.verify("HMAC", key, decodeBase64Url(signature), encoder.encode(payload));
+    if (!valid) return false;
+    const claims = JSON.parse(new TextDecoder().decode(decodeBase64Url(payload)));
+    return typeof claims.expiresAt === "number" && claims.expiresAt > Date.now();
+  } catch {
+    return false;
+  }
+}
+
 export default {
   fetch: withSupabase({ auth: ["publishable", "secret"] }, async (request, ctx) => {
     if (request.method !== "POST") {
       return Response.json({ error: "POST required" }, { status: 405 });
-    }
-
-    const riotKey = Deno.env.get("RIOT_API_KEY");
-    if (!riotKey) {
-      console.error("RIOT_API_KEY is missing from Edge Function secrets");
-      return Response.json({ error: "Riot API key is not configured" }, { status: 500 });
     }
 
     let payload: RequestPayload;
@@ -37,6 +65,28 @@ export default {
       payload = await request.json();
     } catch {
       return Response.json({ error: "Request body must be valid JSON" }, { status: 400 });
+    }
+
+    const leaguePassword = Deno.env.get("LEAGUE_PASSWORD");
+    const sessionSecret = Deno.env.get("LEAGUE_SESSION_SECRET");
+    if (!leaguePassword || !sessionSecret) {
+      console.error("LEAGUE_PASSWORD or LEAGUE_SESSION_SECRET is missing");
+      return Response.json({ error: "League login is not configured" }, { status: 500 });
+    }
+    if (payload.action === "login") {
+      if (!payload.password || payload.password !== leaguePassword) {
+        return Response.json({ error: "Falsches Liga-Passwort" }, { status: 401 });
+      }
+      return Response.json({ sessionToken: await signSession(sessionSecret) });
+    }
+    if (!payload.sessionToken || !await validSession(payload.sessionToken, sessionSecret)) {
+      return Response.json({ error: "Sitzung abgelaufen. Bitte erneut freischalten." }, { status: 401 });
+    }
+
+    const riotKey = Deno.env.get("RIOT_API_KEY");
+    if (!riotKey) {
+      console.error("RIOT_API_KEY is missing from Edge Function secrets");
+      return Response.json({ error: "Riot API key is not configured" }, { status: 500 });
     }
 
     const platform = String(payload.platform || "EUW1").toUpperCase();
