@@ -5,6 +5,7 @@ const db = supabaseReady ? window.supabase.createClient(config.supabaseUrl, publ
 const palette = ["#b9f36b", "#77c8ff", "#ff8b79", "#c2a0ff", "#ffc86b", "#61dec2", "#ff78ae", "#e4e9ef"];
 const $ = (selector) => document.querySelector(selector);
 const safe = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const tierOrder = ["IRON", "BRONZE", "SILVER", "GOLD", "PLATINUM", "EMERALD", "DIAMOND", "MASTER", "GRANDMASTER", "CHALLENGER"];
 let roster = loadRoster();
 let ranks = [];
 let sessionToken = readSessionCookie();
@@ -38,6 +39,16 @@ function toast(message) { const el = $("#toast"); el.textContent = message; el.c
 function splitRiotId(value) { const i = value.lastIndexOf("#"); return i > 0 ? { gameName: value.slice(0, i), tagLine: value.slice(i + 1) } : null; }
 function rankLabel(player) { return player.tier === "UNRANKED" ? "Unranked" : `${title(player.tier)} ${player.division || ""}`.trim(); }
 function title(text) { return String(text || "").toLowerCase().replace(/\b\w/g, (letter) => letter.toUpperCase()); }
+function rankScore(point) {
+  const tier = tierOrder.indexOf(point.tier);
+  if (tier < 0) return Number(point.lp || 0);
+  const divisionOffset = { IV: 0, III: 100, II: 200, I: 300 }[point.division] || 0;
+  return tier * 400 + (tier <= tierOrder.indexOf("DIAMOND") ? divisionOffset : 0) + Number(point.lp || 0);
+}
+function rankPointLabel(point) {
+  const division = tierOrder.indexOf(point.tier) <= tierOrder.indexOf("DIAMOND") ? ` ${point.division || ""}` : "";
+  return `${title(point.tier)}${division} · ${point.lp} LP`.trim();
+}
 function render() {
   const visibleRoster = sessionToken ? roster : [];
   const rows = visibleRoster.map((player, index) => ({ ...player, ...(ranks.find((rank) => rank.name === player.name) || {}), index })).sort((a, b) => (b.lp || 0) - (a.lp || 0));
@@ -60,11 +71,12 @@ function drawChart() {
   const series = (sessionToken ? roster : []).map((player) => ({
     ...player,
     history: (ranks.find((rank) => rank.name === player.name)?.history || [])
-      .map((point) => ({ ...point, lp: Number(point.lp), time: new Date(point.recorded_at).getTime() }))
+      .map((point) => ({ ...point, lp: Number(point.lp), score: rankScore(point), time: new Date(point.recorded_at).getTime() }))
       .filter((point) => point.time >= chartStart && point.time <= chartEnd)
       .sort((a, b) => a.time - b.time),
   }));
-  const allValues = series.flatMap((player) => player.history.map((point) => point.lp));
+  const allPoints = series.flatMap((player) => player.history);
+  const allValues = allPoints.map((point) => point.score);
   const group = $("#chartSeries"); group.replaceChildren();
   $("#chartLegend").innerHTML = series.map((player) => `<span class="legend-item"><i style="--player:${safe(player.color)}"></i>${safe(player.name)}</span>`).join("");
   $("#chartX").innerHTML = Array.from({ length: 5 }, (_, i) => {
@@ -81,7 +93,7 @@ function drawChart() {
   const ns = "http://www.w3.org/2000/svg";
   for (const player of series) {
     if (!player.history.length) continue;
-    const coords = player.history.map((point) => [((point.time - chartStart) / (chartEnd - chartStart)) * 900, 220 - ((point.lp - min) / (max - min)) * 210]);
+    const coords = player.history.map((point) => [((point.time - chartStart) / (chartEnd - chartStart)) * 900, 220 - ((point.score - min) / (max - min)) * 210]);
     const path = document.createElementNS(ns, "path");
     path.setAttribute("d", `M${coords.map(([x, y]) => `${x},${y}`).join(" L")}`);
     path.setAttribute("fill", "none"); path.setAttribute("stroke", player.color); path.setAttribute("stroke-width", "3");
@@ -97,8 +109,8 @@ function drawChart() {
       marker.setAttribute("stroke", "#101216"); marker.setAttribute("stroke-width", "2");
       marker.setAttribute("tabindex", "0");
       const date = new Date(point.recorded_at).toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" });
-      const rank = point.tier === "UNRANKED" ? "Unranked" : `${title(point.tier)} ${point.division || ""}`.trim();
-      const label = `${player.name} · ${date} · ${rank} · ${point.lp} LP`;
+      const rank = point.tier === "UNRANKED" ? "Unranked" : rankPointLabel(point);
+      const label = `${player.name} · ${date} · ${rank}`;
       marker.setAttribute("aria-label", label);
       const tooltip = document.createElementNS(ns, "title");
       tooltip.textContent = label;
@@ -109,8 +121,9 @@ function drawChart() {
     dot.setAttribute("class", "current-point"); dot.setAttribute("cx", x); dot.setAttribute("cy", y); dot.setAttribute("r", "5"); dot.setAttribute("fill", player.color); dot.setAttribute("stroke", "#101216"); dot.setAttribute("stroke-width", "3");
     group.append(dot);
   }
-  $("#chartY").innerHTML = [max, Math.round((max + min) / 2), min].map((n) => `<span>${n} LP</span>`).join("");
-  $("#chartNote").textContent = `${series.filter((player) => player.history.length).length} von ${series.length} Spielern mit gespeicherten Rangständen.`;
+  const ticks = [max, (max + min) / 2, min].map((score) => allPoints.reduce((closest, point) => Math.abs(point.score - score) < Math.abs(closest.score - score) ? point : closest, allPoints[0]));
+  $("#chartY").innerHTML = ticks.map((point) => `<span>${safe(rankPointLabel(point))}</span>`).join("");
+  $("#chartNote").textContent = `Höhe zeigt Rangstufe plus LP · ${series.filter((player) => player.history.length).length} von ${series.length} Spieler mit Verlauf.`;
 }
 function renderColors() {
   const names = $("#namesInput").value.split(/\r?\n/).map((name) => name.trim()).filter(Boolean);
