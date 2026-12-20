@@ -5,3 +5,5 @@ main{max-width:1600px;margin:0 auto;padding:0 64px}.topbar{height:82px}.top-acti
 @media(max-width:560px){main{padding:0 16px}.topbar{height:64px}.top-actions{gap:7px}.top-actions button{padding:9px 10px;font-size:10px}.intro{padding:32px 0 25px;align-items:flex-start}h1{font-size:34px}.stats{gap:8px}.stat{height:108px;padding:13px}.stat>span{font-size:8px}.stat strong{font-size:23px}.stat .best-rank{font-size:15px}.stat small{font-size:9px}.panel-header{padding:18px 14px 14px}.chart-wrap{height:265px;padding-right:14px}.chart-y{width:48px;font-size:8px}.chart-legend{padding:7px 14px 12px;gap:8px 13px}.legend-item{font-size:9px}.panel-footer{padding:11px 14px;font-size:7px}footer{font-size:7px;gap:8px}}
 
 @media (min-width:561px){.gridlines{bottom:27px}}
+
+.chart-range{background:#17191f;border:1px solid #343841;border-radius:3px;padding:10px 12px;font:11px var(--mono);cursor:pointer}@media(max-width:560px){.chart-range{padding:8px;font-size:9px}}

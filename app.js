@@ -32,13 +32,23 @@ function render() {
   drawChart();
 }
 function drawChart() {
+  const rangeDays = Number($("#chartRange").value || 7);
+  const chartEnd = Date.now();
+  const chartStart = chartEnd - rangeDays * 86400000;
   const series = roster.map((player) => ({
     ...player,
-    history: (ranks.find((rank) => rank.name === player.name)?.history || []).map((point) => ({ ...point, lp: Number(point.lp) })).sort((a, b) => new Date(a.recorded_at) - new Date(b.recorded_at)),
+    history: (ranks.find((rank) => rank.name === player.name)?.history || [])
+      .map((point) => ({ ...point, lp: Number(point.lp), time: new Date(point.recorded_at).getTime() }))
+      .filter((point) => point.time >= chartStart && point.time <= chartEnd)
+      .sort((a, b) => a.time - b.time),
   }));
   const allValues = series.flatMap((player) => player.history.map((point) => point.lp));
   const group = $("#chartSeries"); group.replaceChildren();
   $("#chartLegend").innerHTML = series.map((player) => `<span class="legend-item"><i style="--player:${safe(player.color)}"></i>${safe(player.name)}</span>`).join("");
+  $("#chartX").innerHTML = Array.from({ length: 5 }, (_, i) => {
+    const daysAgo = Math.round(rangeDays * (4 - i) / 4);
+    return `<span>${daysAgo ? `−${daysAgo}T` : "HEUTE"}</span>`;
+  }).join("");
   if (!allValues.length) {
     $("#chartY").innerHTML = "<span>—</span><span>—</span><span>—</span><span>—</span>";
     $("#chartNote").textContent = "Der Verlauf füllt sich mit jedem erfolgreichen Update für alle Spieler.";
@@ -49,7 +59,7 @@ function drawChart() {
   const ns = "http://www.w3.org/2000/svg";
   for (const player of series) {
     if (!player.history.length) continue;
-    const coords = player.history.map((point, i) => [i * 900 / Math.max(1, player.history.length - 1), 220 - ((point.lp - min) / (max - min)) * 210]);
+    const coords = player.history.map((point) => [((point.time - chartStart) / (chartEnd - chartStart)) * 900, 220 - ((point.lp - min) / (max - min)) * 210]);
     const path = document.createElementNS(ns, "path");
     path.setAttribute("d", `M${coords.map(([x, y]) => `${x},${y}`).join(" L")}`);
     path.setAttribute("fill", "none"); path.setAttribute("stroke", player.color); path.setAttribute("stroke-width", "3");
@@ -108,5 +118,6 @@ $("#saveRoster").addEventListener("click", () => {
   if (db) syncRanks(); else toast("Namen gespeichert. Supabase ist noch nicht konfiguriert.");
 });
 $("#refresh").addEventListener("click", syncRanks);
+$("#chartRange").addEventListener("change", drawChart);
 render();
 if (db && roster.length) syncRanks();

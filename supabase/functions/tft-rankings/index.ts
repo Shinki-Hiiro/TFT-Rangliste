@@ -109,9 +109,9 @@ export default {
           .from("rank_history")
           .select("lp, recorded_at")
           .eq("player_id", savedPlayer.id)
-          .gte("recorded_at", new Date(Date.now() - 14 * 86400000).toISOString())
+          .gte("recorded_at", new Date(Date.now() - 90 * 86400000).toISOString())
           .order("recorded_at", { ascending: true })
-          .limit(200);
+          .limit(1000);
         if (historyError) throw historyError;
 
         return { ...rank, history: history || [] };

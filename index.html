@@ -24,8 +24,8 @@
       <div class="table-scroll"><table><thead><tr><th>#</th><th>SPIELER</th><th>RANG</th><th>LP</th><th>FORTSCHRITT</th></tr></thead><tbody id="players"><tr><td class="empty" colspan="5">Trage Riot IDs ein, um die Rangliste zu laden.</td></tr></tbody></table></div>
       <div class="panel-footer"><span>RIOT TFT RANGLISTE</span><span id="footUpdated">—</span></div>
     </section>
-    <section class="panel history-panel" id="history"><div class="panel-header"><div><div class="eyebrow subdued">LP ENTWICKLUNG</div><h2>Verlauf aller Spieler</h2></div></div>
-      <div class="chart-wrap"><div class="chart-y" id="chartY"><span>—</span><span>—</span><span>—</span><span>—</span></div><div class="chart"><div class="gridlines"><i></i><i></i><i></i><i></i></div><svg id="chartSvg" viewBox="0 0 900 240" preserveAspectRatio="none" role="img" aria-label="LP Verlauf aller Spieler"><g id="chartSeries"></g></svg><div class="xlabels"><span>ÄLTESTER WERT</span><span>LETZTES UPDATE</span></div></div></div>
+    <section class="panel history-panel" id="history"><div class="panel-header"><div><div class="eyebrow subdued">LP ENTWICKLUNG</div><h2>Verlauf aller Spieler</h2></div><select id="chartRange" class="chart-range" aria-label="Zeitraum für den LP Verlauf"><option value="7">1 Woche</option><option value="30">1 Monat</option><option value="90">3 Monate</option></select></div>
+      <div class="chart-wrap"><div class="chart-y" id="chartY"><span>—</span><span>—</span><span>—</span><span>—</span></div><div class="chart"><div class="gridlines"><i></i><i></i><i></i><i></i></div><svg id="chartSvg" viewBox="0 0 900 240" preserveAspectRatio="none" role="img" aria-label="LP Verlauf aller Spieler"><g id="chartSeries"></g></svg><div class="xlabels" id="chartX"></div></div></div>
       <div class="chart-legend" id="chartLegend"></div><p class="chart-note" id="chartNote">Der Verlauf füllt sich mit jedem erfolgreichen Update.</p>
     </section>
     <footer><span>TFT LIGA <b>·</b> COMMUNITY RANKING</span><span>NICHT MIT RIOT GAMES VERBUNDEN</span></footer>
