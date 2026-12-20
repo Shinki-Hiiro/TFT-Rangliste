@@ -59,7 +59,11 @@ begin
   order by recorded_at desc, id desc
   limit 1;
 
-  if found and latest.tier = p_tier and latest.division = p_division and latest.lp = p_lp then
+  if found
+    and latest.tier = p_tier
+    and latest.division = p_division
+    and latest.lp = p_lp
+    and (latest.recorded_at at time zone 'UTC')::date = (p_recorded_at at time zone 'UTC')::date then
     return false;
   end if;
 
@@ -75,15 +79,18 @@ grant execute on function public.record_rank_snapshot_if_changed(bigint, text, t
 with ordered_snapshots as (
   select
     id,
+    (recorded_at at time zone 'UTC')::date as snapshot_day,
     lag(tier) over player_order as previous_tier,
     lag(division) over player_order as previous_division,
-    lag(lp) over player_order as previous_lp
+    lag(lp) over player_order as previous_lp,
+    lag((recorded_at at time zone 'UTC')::date) over player_order as previous_day
   from public.rank_history
   window player_order as (partition by player_id order by recorded_at, id)
 )
 delete from public.rank_history as snapshot
 using ordered_snapshots as ordered
 where snapshot.id = ordered.id
+  and ordered.snapshot_day = ordered.previous_day
   and snapshot.tier = ordered.previous_tier
   and snapshot.division = ordered.previous_division
   and snapshot.lp = ordered.previous_lp;

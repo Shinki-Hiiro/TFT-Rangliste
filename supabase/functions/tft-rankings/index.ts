@@ -160,7 +160,7 @@ export default {
 
         const { data: history, error: historyError } = await database
           .from("rank_history")
-          .select("lp, recorded_at")
+          .select("tier, division, lp, recorded_at")
           .eq("player_id", savedPlayer.id)
           .gte("recorded_at", new Date(Date.now() - 90 * 86400000).toISOString())
           .order("recorded_at", { ascending: true })
@@ -168,7 +168,7 @@ export default {
         if (historyError) throw historyError;
 
         const chartHistory = history || [];
-        if (!changed) chartHistory.push({ lp: rank.lp, recorded_at: snapshotAt });
+        if (!changed) chartHistory.push({ tier: rank.tier, division: rank.division, lp: rank.lp, recorded_at: snapshotAt });
         return { ...rank, history: chartHistory };
       } catch (error) {
         console.error(`TFT data lookup failed for ${riotId}`, error);

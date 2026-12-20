@@ -7,3 +7,5 @@ main{max-width:1600px;margin:0 auto;padding:0 64px}.topbar{height:82px}.top-acti
 @media (min-width:561px){.gridlines{bottom:27px}}
 
 .chart-range{background:#17191f;border:1px solid #343841;border-radius:3px;padding:10px 12px;font:11px var(--mono);cursor:pointer}@media(max-width:560px){.chart-range{padding:8px;font-size:9px}}
+
+.chart svg .data-point{cursor:crosshair;opacity:.8}.chart svg .data-point:hover,.chart svg .data-point:focus{r:6;opacity:1;outline:none}.chart svg .current-point{pointer-events:none}

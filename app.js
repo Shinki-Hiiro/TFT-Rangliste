@@ -87,8 +87,26 @@ function drawChart() {
     path.setAttribute("fill", "none"); path.setAttribute("stroke", player.color); path.setAttribute("stroke-width", "3");
     path.setAttribute("stroke-linecap", "round"); path.setAttribute("stroke-linejoin", "round"); path.setAttribute("vector-effect", "non-scaling-stroke");
     group.append(path);
+    player.history.forEach((point, index) => {
+      const [x, y] = coords[index];
+      const marker = document.createElementNS(ns, "circle");
+      marker.setAttribute("class", "data-point");
+      marker.setAttribute("cx", x); marker.setAttribute("cy", y);
+      marker.setAttribute("r", index === player.history.length - 1 ? "4.5" : "3");
+      marker.setAttribute("fill", player.color);
+      marker.setAttribute("stroke", "#101216"); marker.setAttribute("stroke-width", "2");
+      marker.setAttribute("tabindex", "0");
+      const date = new Date(point.recorded_at).toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" });
+      const rank = point.tier === "UNRANKED" ? "Unranked" : `${title(point.tier)} ${point.division || ""}`.trim();
+      const label = `${player.name} · ${date} · ${rank} · ${point.lp} LP`;
+      marker.setAttribute("aria-label", label);
+      const tooltip = document.createElementNS(ns, "title");
+      tooltip.textContent = label;
+      marker.append(tooltip);
+      group.append(marker);
+    });
     const [x, y] = coords.at(-1); const dot = document.createElementNS(ns, "circle");
-    dot.setAttribute("cx", x); dot.setAttribute("cy", y); dot.setAttribute("r", "5"); dot.setAttribute("fill", player.color); dot.setAttribute("stroke", "#101216"); dot.setAttribute("stroke-width", "3");
+    dot.setAttribute("class", "current-point"); dot.setAttribute("cx", x); dot.setAttribute("cy", y); dot.setAttribute("r", "5"); dot.setAttribute("fill", player.color); dot.setAttribute("stroke", "#101216"); dot.setAttribute("stroke-width", "3");
     group.append(dot);
   }
   $("#chartY").innerHTML = [max, Math.round((max + min) / 2), min].map((n) => `<span>${n} LP</span>`).join("");
