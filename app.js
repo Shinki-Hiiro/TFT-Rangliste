@@ -228,7 +228,7 @@ $("#saveRoster").addEventListener("click", async () => {
     await syncRanks();
   } catch (error) {
     console.error("Roster konnte nicht in Supabase gespeichert werden:", error);
-    toast("Roster-Speicherung in Supabase fehlgeschlagen. Schema prüfen.");
+    toast(`Roster-Speicherung: ${error?.message || "Supabase-Fehler"}`);
   }
 });
 $("#refresh").addEventListener("click", syncRanks);
@@ -266,6 +266,6 @@ render();
 if (sessionToken && db) {
   loadSharedRoster().then(() => { render(); if (roster.length) syncRanks(); }).catch((error) => {
     console.error("Gemeinsames Roster konnte nicht geladen werden:", error);
-    toast("Roster aus Supabase konnte nicht geladen werden. Schema prüfen.");
+    toast(`Roster laden: ${error?.message || "Supabase-Fehler"}`);
   });
 } else if (!sessionToken) $("#loginDialog").showModal();
