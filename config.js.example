@@ -1,0 +1,6 @@
+// Copy this file to config.js and fill in the public Supabase project values.
+// Never put a Riot API key or Supabase service role key in this file.
+window.TFT_CONFIG = {
+  endpoint: "https://YOUR_PROJECT.supabase.co/functions/v1/tft-rankings",
+  anonKey: "YOUR_SUPABASE_ANON_KEY"
+};
